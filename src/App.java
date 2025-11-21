@@ -1,159 +1,214 @@
-import tads.Emergencia;
-import tads.ListaDuplamenteEncadeada;
+import tads.*;
+import dominio.*;
 import java.util.Scanner;
 
 public class App {
+    private static ListaDuplamenteEncadeada<Emergencia> dbEmergencias = new ListaDuplamenteEncadeada<>();
+    private static ListaDuplamenteEncadeada<TelefoneUtil> dbTelefones = new ListaDuplamenteEncadeada<>();
+    private static ListaDuplamenteEncadeada<ItemKit> dbKits = new ListaDuplamenteEncadeada<>();
+    private static ListaDuplamenteEncadeada<TermoGlossario> dbGlossario = new ListaDuplamenteEncadeada<>();
+    private static ListaDuplamenteEncadeada<ContraIndicacao> dbMitos = new ListaDuplamenteEncadeada<>();
+    private static ListaDuplamenteEncadeada<HospitalRef> dbHospitais = new ListaDuplamenteEncadeada<>();
 
-    private static ListaDuplamenteEncadeada<Emergencia> menuEmergencias;
+    private static Pilha<Historico> historicoPilha = new Pilha<>();
+    private static Fila<String> dicasFila = new Fila<>();
+
     private static Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
-        
-        carregarEmergencias();
+        inicializarSistema();
 
-        loopPrincipal();
+        boolean executando = true;
 
-        System.out.println("Saindo... Lembre-se: em casos graves, ligue 192.");
+        while (executando) {
+            limparTela();
+            exibirCabecalho();
+            exibirMenuPrincipal();
+            
+            System.out.print(">> Escolha uma opção: ");
+            String opcao = scanner.nextLine();
+            
+            switch (opcao) {
+                case "1": listarCategorias(); break;
+                case "2": buscarPorSintoma(); break;
+                case "3": indiceAZ(); break;
+                case "4": listarTelefones(); break;
+                case "5": listarHospitais(); break;
+                case "6": listarItensKit(); break;
+                case "7": listarGlossario(); break;
+                case "8": listarMitos(); break;
+                case "9": verHistorico(); break;
+                case "10": 
+                case "0":
+                    System.out.println("Encerrando o sistema... Fique seguro!");
+                    executando = false; 
+                    break;
+                default: 
+                    System.out.println("Opção inválida! Pressione ENTER.");
+                    scanner.nextLine();
+            }
+            
+            if (executando) {
+                System.out.println("\n[Pressione ENTER para continuar]");
+                scanner.nextLine();
+            }
+        }
         scanner.close();
     }
 
-    private static void loopPrincipal() {
-        while (true) {
-            limparTela();
-            exibirMenuPrincipal();
-            String escolha = scanner.nextLine();
+    private static void listarCategorias() {
+        System.out.println("\n=== 1. CATEGORIAS ===");
+        System.out.println("1. Traumas Físicos (Cortes, Fraturas)");
+        System.out.println("2. Clínicos (Infarto, AVC, Desmaio)");
+        System.out.println("3. Ambientais (Queimadura, Afogamento)");
+    }
 
-            if (escolha.equals("0")) {
-                break;
-            }
-
-            try {
-                int indiceEscolhido = Integer.parseInt(escolha);
-                
-                if (indiceEscolhido > 0 && indiceEscolhido <= menuEmergencias.getTamanho()) {
-                    Emergencia selecionada = menuEmergencias.get(indiceEscolhido - 1);
-                    exibirInstrucoes(selecionada);
-                } else {
-                    tratarEntradaInvalida();
-                }
-            } catch (NumberFormatException e) {
-                tratarEntradaInvalida();
+    private static void buscarPorSintoma() {
+        System.out.println("\n=== 2. BUSCA POR SINTOMA ===");
+        System.out.print("Digite o que sente (ex: queimou, arde): ");
+        String busca = scanner.nextLine().toLowerCase();
+        
+        boolean encontrou = false;
+        for(int i=0; i < dbEmergencias.getTamanho(); i++) {
+            Emergencia e = dbEmergencias.get(i);
+            if(e.descricao.toLowerCase().contains(busca) || e.titulo.toLowerCase().contains(busca)) {
+                exibirDetalhesEmergencia(e);
+                encontrou = true;
             }
         }
+        if(!encontrou) System.out.println("Nenhuma emergência encontrada.");
+    }
+
+    private static void indiceAZ() {
+        System.out.println("\n=== 3. ÍNDICE A-Z ===");
+        for(int i=0; i < dbEmergencias.getTamanho(); i++) {
+            System.out.println("[" + (i+1) + "] " + dbEmergencias.get(i).titulo);
+        }
+        System.out.print("Digite o número para abrir: ");
+        try {
+            int escolha = Integer.parseInt(scanner.nextLine());
+            if(escolha > 0 && escolha <= dbEmergencias.getTamanho()) {
+                exibirDetalhesEmergencia(dbEmergencias.get(escolha - 1));
+            }
+        } catch (Exception e) { System.out.println("Entrada inválida."); }
+    }
+
+    private static void exibirDetalhesEmergencia(Emergencia e) {
+        limparTela();
+        System.out.println("========================================");
+        System.out.println(" EMERGÊNCIA: " + e.titulo.toUpperCase());
+        System.out.println(" GRAVIDADE: " + e.gravidade);
+        System.out.println(" TEMPO RESPOSTA: " + e.tempoResposta);
+        System.out.println("========================================");
+        System.out.println("O QUE FAZER:\n" + e.passoAPasso);
+        
+        if(e.requer192) {
+            System.out.println("\n########################################");
+            System.out.println(" ATENÇÃO: LIGUE 192 IMEDIATAMENTE!");
+            System.out.println("########################################");
+        }
+        
+        historicoPilha.empilhar(new Historico(e.titulo));
+    }
+
+    private static void listarTelefones() {
+        System.out.println("\n=== 4. TELEFONES ÚTEIS ===");
+        for(int i=0; i < dbTelefones.getTamanho(); i++) {
+            System.out.println(dbTelefones.get(i).toString());
+        }
+    }
+
+    private static void listarHospitais() {
+        System.out.println("\n=== 5. HOSPITAIS DE REFERÊNCIA ===");
+        for(int i=0; i < dbHospitais.getTamanho(); i++) {
+            System.out.println("- " + dbHospitais.get(i).toString());
+        }
+    }
+
+    private static void listarItensKit() {
+        System.out.println("\n=== 6. ITENS DE KIT SUGERIDOS ===");
+        for(int i=0; i < dbKits.getTamanho(); i++) {
+            System.out.println("- " + dbKits.get(i).toString());
+        }
+    }
+
+    private static void listarGlossario() {
+        System.out.println("\n=== 7. GLOSSÁRIO MÉDICO ===");
+        for(int i=0; i < dbGlossario.getTamanho(); i++) {
+            System.out.println(dbGlossario.get(i).toString());
+        }
+    }
+
+    private static void listarMitos() {
+        System.out.println("\n=== 8. MITOS E CONTRAINDICAÇÕES ===");
+        for(int i=0; i < dbMitos.getTamanho(); i++) {
+            ContraIndicacao c = dbMitos.get(i);
+            System.out.println(c.toString());
+            System.out.println("   Por que não? " + c.explicacaoCientifica);
+        }
+    }
+
+    private static void verHistorico() {
+        System.out.println("\n=== 9. HISTÓRICO DE VISUALIZAÇÃO (Pilha LIFO) ===");
+        if(historicoPilha.estaVazia()) {
+            System.out.println("(Vazio)");
+        } else {
+            System.out.println("Última leitura feita: " + historicoPilha.topo().toString());
+        }
+    }
+
+    private static void exibirCabecalho() {
+        System.out.println("======================================");
+        System.out.println("   GUIA RÁPIDO DE EMERGÊNCIAS (v2.0)");
+        System.out.println("======================================");
+        
+        if(!dicasFila.estaVazia()) {
+            String dica = dicasFila.desenfileirar();
+            System.out.println(" [DICA]: " + dica);
+            dicasFila.enfileirar(dica);
+        }
+        System.out.println("--------------------------------------");
     }
 
     private static void exibirMenuPrincipal() {
-        System.out.println("==================================================");
-        System.out.println("          GUIA RÁPIDO DE EMERGÊNCIAS");
-        System.out.println("==================================================");
-        System.out.println("AVISO: Este guia NÃO substitui ajuda médica.");
-        System.out.println("Ligue para 192 (SAMU) em casos graves.");
-        System.out.println("--------------------------------------------------");
-        System.out.println("Selecione a emergência:");
-        
-        for (int i = 0; i < menuEmergencias.getTamanho(); i++) {
-            System.out.println("[" + (i + 1) + "] " + menuEmergencias.get(i).getTitulo());
-        }
-        
-        System.out.println("\n[0] Sair");
-        System.out.print("\nDigite sua opção: ");
+        System.out.println("1. Emergências por Categoria");
+        System.out.println("2. Buscar por Sintoma");
+        System.out.println("3. Índice A-Z");
+        System.out.println("4. Telefones Úteis");
+        System.out.println("5. Hospitais de Referência");
+        System.out.println("6. Itens de Kit Sugeridos");
+        System.out.println("7. Glossário de Termos");
+        System.out.println("8. Mitos e Contraindicações");
+        System.out.println("9. Histórico de Visualização");
+        System.out.println("10. Sair");
     }
-
-    private static void exibirInstrucoes(Emergencia emergencia) {
-        limparTela();
-        System.out.println("--- " + emergencia.getTitulo().toUpperCase() + " (Primeiros Socorros) ---");
-        System.out.println("\n" + emergencia.getInstrucoes());
-        System.out.println("\n--------------------------------------------------");
-        System.out.println("[V] Voltar ao menu"); // (RF-05)
-        System.out.print("\nPressione 'Enter' para voltar...");
-        scanner.nextLine();
-    }
-
-    private static void tratarEntradaInvalida() {
-        System.out.println("\nOpção inválida. Pressione 'Enter' para tentar novamente...");
-        scanner.nextLine();
-    }
-
+    
     private static void limparTela() {
-        for (int i = 0; i < 50; ++i) {
-            System.out.println();
-        }
+        for(int i=0; i<50; i++) System.out.println();
     }
 
-    private static void carregarEmergencias() {
-        menuEmergencias = new ListaDuplamenteEncadeada<>();
-
-        // 1. Desmaio/Síncope
-        String instrucoesDesmaio = "1. VERIFIQUE A RESPOSTA:\n" +
-                                   "   - Chame a pessoa e toque-a gentilmente no ombro.\n" +
-                                   "2. VERIFIQUE A RESPIRAÇÃO:\n" +
-                                   "   - Se não houver resposta, verifique se ela está respirando.\n" +
-                                   "3. POSICIONE A VÍTIMA:\n" +
-                                   "   - Deite-a de costas e eleve suas pernas (cerca de 30cm) para facilitar\n" +
-                                   "     o fluxo de sangue para o cérebro.\n" +
-                                   "   - Afrouxe roupas apertadas (cintos, colarinhos).\n" +
-                                   "4. SE NÃO RESPIRAR, LIGUE 192:\n" +
-                                   "   - Se a pessoa não acordar rapidamente ou não estiver respirando, \n" +
-                                   "     ligue imediatamente para 192 (SAMU).";
-        menuEmergencias.adicionarNoFim(new Emergencia("Desmaio/Síncope", instrucoesDesmaio));
-
-        // 2. Queimaduras (Térmicas) - [cite: 92-105]
-        String instrucoesQueimadura = "1. RESFRIE O LOCAL:\n" +
-                                      "   - Coloque a área queimada sob água corrente fria (não gelada)\n" +
-                                      "     por pelo menos 10 minutos.\n" +
-                                      "2. NÃO USE:\n" +
-                                      "   - Não aplique gelo, manteiga, óleo ou pasta de dente no local.\n" +
-                                      "3. CUBRA A QUEIMADURA:\n" +
-                                      "   - Use um pano limpo ou gaze estéril para cobrir a área levemente.\n" +
-                                      "4. PROCURE AJUDA:\n" +
-                                      "   - Queimaduras grandes, profundas ou em rosto/mãos/genitais\n" +
-                                      "     precisam de avaliação médica imediata.";
-        menuEmergencias.adicionarNoFim(new Emergencia("Queimaduras (Térmicas)", instrucoesQueimadura));
-
-        // 3. Engasgo (Adulto Consciente)
-        String instrucoesEngasgo = "1. INCENTIVE A TOSSE:\n" +
-                                   "   - Se a pessoa estiver tossindo, incentive-a a continuar.\n" +
-                                   "2. MANOBRA DE HEIMLICH:\n" +
-                                   "   - Se ela não consegue tossir, falar ou respirar, posicione-se atrás dela.\n" +
-                                   "   - Passe os braços ao redor da cintura dela.\n" +
-                                   "   - Feche uma mão (punho) e coloque-a acima do umbigo.\n" +
-                                   "   - Use a outra mão para agarrar seu punho e puxe-o para dentro e para cima,\n" +
-                                   "     com um movimento forte e rápido (como um 'J').\n" +
-                                   "   - Repita até que o objeto seja expelido ou a pessoa desmaie.\n" +
-                                   "3. SE A PESSOA DESMAIAR, LIGUE 192:\n" +
-                                   "   - Inicie manobras de RCP (Reanimação Cardiopulmonar) se souber.";
-        menuEmergencias.adicionarNoFim(new Emergencia("Engasgo (Adulto Consciente)", instrucoesEngasgo));
+    private static void inicializarSistema() {
         
-        // 4. Cortes e Hemorragias (Leves)
-        String instrucoesCortes = "1. LAVE AS MÃOS:\n" +
-                                  "   - Antes de tudo, lave as mãos para evitar infecção.\n" +
-                                  "2. LIMPE O FERIMENTO:\n" +
-                                  "   - Lave o corte com água corrente e sabão neutro.\n" +
-                                  "   - Remova sujeiras visíveis com uma pinça limpa (se necessário).\n" +
-                                  "3. PRESSÃO DIRETA:\n" +
-                                  "   - Use um pano limpo ou gaze para pressionar firmemente sobre o corte\n" +
-                                  "     até o sangramento parar (pode levar alguns minutos).\n" +
-                                  "4. CURATIVO:\n" +
-                                  "   - Aplique uma pomada antibiótica (se tiver) e cubra com um curativo limpo.\n" +
-                                  "5. PROCURE AJUDA SE:\n" +
-                                  "   - O sangramento não parar, o corte for profundo ou houver sinais de infecção.";
-        menuEmergencias.adicionarNoFim(new Emergencia("Cortes e Hemorragias (Leves)", instrucoesCortes));
+        dbEmergencias.adicionarNoFim(new Emergencia(1, "Queimadura Térmica", "Lesão por calor", "Média", 
+            "1. Água corrente por 10min.\n2. Não use gelo.\n3. Cubra com pano limpo.", "Imediato", false, "Cruz Vermelha"));
+            
+        dbEmergencias.adicionarNoFim(new Emergencia(2, "Engasgo", "Via aérea bloqueada", "Alta", 
+            "1. Tossir.\n2. Heimlich.", "Segundos", true, "Bombeiros"));
+        
+        dbTelefones.adicionarNoFim(new TelefoneUtil("SAMU", "192", "Urgência"));
+        dbTelefones.adicionarNoFim(new TelefoneUtil("Bombeiros", "193", "Resgate"));
+        
+        dbKits.adicionarNoFim(new ItemKit("Gaze Estéril", "Cobrir feridas"));
+        dbKits.adicionarNoFim(new ItemKit("Soro Fisiológico", "Limpeza"));
+        
+        dbHospitais.adicionarNoFim(new HospitalRef("HUSE", "Av. Tancredo Neves"));
+        
+        dbGlossario.adicionarNoFim(new TermoGlossario("RCP", "Reanimação Cardiopulmonar."));
+        
+        dbMitos.adicionarNoFim(new ContraIndicacao("Pasta de dente em queimadura", "Causa infecção."));
 
-        // 5. Convulsões
-        String instrucoesConvulsoes = "1. PROTEJA A CABEÇA:\n" +
-                                      "   - Não tente segurar a pessoa. Apenas ampare a cabeça dela com algo macio\n" +
-                                      "     (casaco, almofada) para evitar que ela se machuque no chão.\n" +
-                                      "2. AFASTE OBJETOS:\n" +
-                                      "   - Limpe a área ao redor, afastando móveis ou objetos perigosos.\n" +
-                                      "3. NÃO COLOQUE NADA NA BOCA:\n" +
-                                      "   - Nunca tente colocar os dedos ou objetos na boca da pessoa.\n" +
-                                      "     Ela não vai engolir a língua.\n" +
-                                      "4. POSIÇÃO DE RECUPERAÇÃO:\n" +
-                                      "   - Após a convulsão passar, vire a pessoa de lado (Posição Lateral de Segurança)\n" +
-                                      "     para facilitar a respiração.\n" +
-                                      "5. LIGUE 192 SE:\n" +
-                                      "   - For a primeira convulsão da pessoa, durar mais de 5 minutos, ou se a\n" +
-                                      "     pessoa não acordar após a crise.";
-        menuEmergencias.adicionarNoFim(new Emergencia("Convulsões", instrucoesConvulsoes));
+        dicasFila.enfileirar("Mantenha a calma.");
+        dicasFila.enfileirar("Verifique a validade do kit.");
+        dicasFila.enfileirar("Em dúvida, ligue 192.");
     }
 }
